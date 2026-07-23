@@ -22,7 +22,17 @@ async function apiRequest(path, options = {}) {
   })
 
   if (!response.ok) {
-    throw new Error(`Request failed with status ${response.status}`)
+    let body
+
+    try {
+      body = await response.json()
+    } catch {
+      body = null
+    }
+
+    const error = new Error(`Request failed with status ${response.status}`)
+    error.details = body?.details ?? []
+    throw error
   }
 
   if (response.status === 204) {
@@ -64,7 +74,7 @@ function App() {
     let activityError = false
 
     try {
-      activityResult = await apiRequest('/api/activity')
+      activityResult = await apiRequest('/api/activity?limit=20')
     } catch (requestError) {
       activityError = true
       console.error(requestError)
@@ -175,7 +185,11 @@ function App() {
       })
       await loadDashboard()
     } catch (requestError) {
-      setError('Could not create the task.')
+      setError(
+        requestError.details?.length
+          ? requestError.details.join(' ')
+          : 'Could not create the task.',
+      )
       console.error(requestError)
     } finally {
       setIsSaving(false)
@@ -195,7 +209,11 @@ function App() {
 
       await loadDashboard()
     } catch (requestError) {
-      setError('Could not update task status.')
+      setError(
+        requestError.details?.length
+          ? requestError.details.join(' ')
+          : 'Could not update task status.',
+      )
       console.error(requestError)
     }
   }
@@ -266,6 +284,10 @@ function App() {
         <div>
           <span>Completed</span>
           <strong>{taskSummary.completed}</strong>
+        </div>
+        <div>
+          <span>Blocked</span>
+          <strong>{taskSummary.blocked}</strong>
         </div>
       </section>
 
