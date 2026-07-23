@@ -51,6 +51,17 @@ Thresholds:
 - HTTP failure rate below 1%
 - P95 request duration below 500 ms
 
+## Write Test
+
+Run the laptop-safe write-path test with two virtual users for one minute:
+
+```bash
+docker run --rm -i --add-host=host.docker.internal:host-gateway grafana/k6 run - < tests/load/localdeploy-write-load.js
+```
+
+Each iteration creates a task, updates it to `Completed`, then deletes it. The dev stack has
+no rate limit; production's 10 requests/second API limit would throttle this test.
+
 ## Record Results
 
 Copy the important k6 summary values into [Performance Results](performance-results.md), including date, machine notes, stack mode, request duration, failure rate, and checks.
