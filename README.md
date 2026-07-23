@@ -90,7 +90,6 @@ Grafana :3000    -> Prometheus datasource and LocalDeploy dashboard
 | [Load Testing](docs/load-testing.md) | Docker-based k6 usage and laptop-safe defaults |
 | [Performance Results](docs/performance-results.md) | Fill-in record for local load-test evidence |
 | [Azure Deployment Guide](docs/deployment-guide.md) | Azure Student VM deployment with Docker Compose |
-| [Cloud Cost Notes](docs/cloud-cost-notes.md) | Student-credit cost controls and cleanup checklist |
 | [Troubleshooting](docs/troubleshooting.md) | Common Docker, database, backup, frontend, and CI issues |
 
 ## Run Locally
