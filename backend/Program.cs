@@ -725,3 +725,5 @@ sealed class RedisCacheConnection
         }
     }
 }
+
+public partial class Program { }
