@@ -360,21 +360,33 @@ app.MapGet("/health", async () =>
 
 app.MapMetrics("/metrics");
 
-app.MapGet("/api/tasks", async () =>
+app.MapGet("/api/tasks", async (int? limit, int? offset, HttpResponse response) =>
 {
+    var pageSize = Math.Clamp(limit ?? 50, 1, 200);
+    var skip = Math.Max(offset ?? 0, 0);
     var tasks = new List<TaskItem>();
 
     await using var connection = new NpgsqlConnection(GetConnectionString());
     await connection.OpenAsync();
 
+    await using (var countCommand = new NpgsqlCommand("SELECT COUNT(*)::integer FROM tasks;", connection))
+    {
+        var total = (int)(await countCommand.ExecuteScalarAsync())!;
+        response.Headers["X-Total-Count"] = total.ToString();
+    }
+
     await using var command = new NpgsqlCommand(
         """
         SELECT id, title, description, status, priority, created_at, updated_at
         FROM tasks
-        ORDER BY id;
+        ORDER BY id
+        LIMIT @limit OFFSET @offset;
         """,
         connection
     );
+
+    command.Parameters.AddWithValue("limit", pageSize);
+    command.Parameters.AddWithValue("offset", skip);
 
     await using var reader = await command.ExecuteReaderAsync();
 
@@ -392,7 +404,7 @@ app.MapGet("/api/tasks", async () =>
 .WithOpenApi(operation =>
 {
     operation.Summary = "List tasks";
-    operation.Description = "Returns all task records ordered by ID.";
+    operation.Description = "Returns tasks ordered by ID with limit/offset pagination (default 50, maximum 200).";
     return operation;
 });
 
@@ -462,7 +474,7 @@ app.MapGet("/api/tasks/{id:int}", async (int id) =>
 
 app.MapPost("/api/tasks", async (CreateTaskRequest request) =>
 {
-    var validationErrors = TaskValidation.ValidateCreate(request.Title, request.Status, request.Priority);
+    var validationErrors = TaskValidation.ValidateCreate(request.Title, request.Description, request.Status, request.Priority);
 
     if (validationErrors.Count > 0)
     {
@@ -519,7 +531,7 @@ app.MapPost("/api/tasks", async (CreateTaskRequest request) =>
 
 app.MapPut("/api/tasks/{id:int}", async (int id, UpdateTaskRequest request) =>
 {
-    var validationErrors = TaskValidation.ValidateUpdate(request.Title, request.Status, request.Priority);
+    var validationErrors = TaskValidation.ValidateUpdate(request.Title, request.Description, request.Status, request.Priority);
 
     if (validationErrors.Count > 0)
     {

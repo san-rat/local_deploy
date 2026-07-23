@@ -139,8 +139,9 @@ app.MapGet("/health", async () =>
 
 app.MapMetrics("/metrics");
 
-app.MapGet("/api/activity", async () =>
+app.MapGet("/api/activity", async (int? limit) =>
 {
+    var pageSize = Math.Clamp(limit ?? 50, 1, 200);
     var events = new List<ActivityEvent>();
 
     await using var connection = new NpgsqlConnection(GetConnectionString());
@@ -152,10 +153,12 @@ app.MapGet("/api/activity", async () =>
         SELECT id, event_type, task_id, task_title, message, created_at
         FROM activity_events
         ORDER BY created_at DESC, id DESC
-        LIMIT 20;
+        LIMIT @limit;
         """,
         connection
     );
+
+    command.Parameters.AddWithValue("limit", pageSize);
 
     await using var reader = await command.ExecuteReaderAsync();
 
