@@ -53,13 +53,20 @@ async Task EnsureActivityTableAsync()
             task_id INTEGER,
             task_title VARCHAR(150) NOT NULL,
             message TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
         """,
         connection
     );
 
     await command.ExecuteNonQueryAsync();
+
+    await using var indexCommand = new NpgsqlCommand(
+        "CREATE INDEX IF NOT EXISTS idx_activity_events_created_at ON activity_events (created_at DESC);",
+        connection
+    );
+
+    await indexCommand.ExecuteNonQueryAsync();
 }
 
 ActivityEvent ReadActivityEvent(NpgsqlDataReader reader)
