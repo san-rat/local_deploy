@@ -52,3 +52,75 @@ jobs:
 
       - name: Build frontend and Nginx image
         run: docker build -t localdeploy-nginx ./frontend
+
+  frontend-lint:
+    name: Lint frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+
+  integration-tests:
+    name: Run integration tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.x
+
+      - name: Run integration tests
+        run: dotnet test backend.IntegrationTests/backend.IntegrationTests.csproj --configuration Release
+
+  stack-smoke:
+    name: Smoke test Compose stack
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Start stack
+        run: docker compose up -d --build
+
+      - name: Wait for health endpoint
+        run: |
+          for attempt in {1..45}; do
+            if curl -fsS http://localhost/health; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Create and read a task through Nginx
+        run: |
+          status=$(curl -sS -o create-task.json -w '%{http_code}' \
+            -X POST http://localhost/api/tasks \
+            -H 'Content-Type: application/json' \
+            -d '{"title":"CI smoke task"}')
+          test "$status" = "201"
+          curl -fsS http://localhost/api/tasks > tasks.json
+          grep -F '"title":"CI smoke task"' tasks.json
+
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v

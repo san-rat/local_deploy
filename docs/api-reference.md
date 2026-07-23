@@ -11,7 +11,7 @@ http://localhost/swagger
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | `GET` | `/health` | API and database health |
-| `GET` | `/api/tasks` | List all tasks |
+| `GET` | `/api/tasks` | List tasks with pagination |
 | `GET` | `/api/tasks/summary` | Task summary counts cached in Redis |
 | `GET` | `/api/activity` | Latest task activity events |
 | `GET` | `/api/tasks/{id}` | Get one task by ID |
@@ -39,8 +39,12 @@ Example response:
 ## List Tasks
 
 ```bash
-curl http://localhost/api/tasks
+curl 'http://localhost/api/tasks?limit=50&offset=0'
 ```
+
+`limit` defaults to `50` and is clamped from `1` to `200`. `offset` defaults to `0`
+and negative values are clamped to `0`. The response remains a JSON array and includes
+the `X-Total-Count` header with the total number of task rows.
 
 ## Task Summary
 
@@ -65,8 +69,10 @@ The backend caches this response in Redis for `60` seconds by default. Successfu
 ## Activity
 
 ```bash
-curl http://localhost/api/activity
+curl 'http://localhost/api/activity?limit=50'
 ```
+
+`limit` defaults to `50` and is clamped from `1` to `200`.
 
 Example response:
 
@@ -98,7 +104,7 @@ Required and optional fields:
 | Field | Required | Notes |
 | --- | --- | --- |
 | `title` | Yes | Maximum 150 characters |
-| `description` | No | Can be empty |
+| `description` | No | Can be empty; maximum 2000 characters |
 | `status` | No | Defaults to `Pending` |
 | `priority` | No | Defaults to `Medium` |
 
@@ -122,7 +128,8 @@ curl -X PUT http://localhost/api/tasks/1 \
   -d '{"status":"Completed","priority":"Medium"}'
 ```
 
-Only fields included in the request are updated.
+Only fields included in the request are updated. An empty object (`PUT {}`) returns
+`400 Bad Request` with `At least one field must be provided.` in `details`.
 
 ## Delete Task
 

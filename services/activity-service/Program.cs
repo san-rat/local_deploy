@@ -53,13 +53,20 @@ async Task EnsureActivityTableAsync()
             task_id INTEGER,
             task_title VARCHAR(150) NOT NULL,
             message TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
         """,
         connection
     );
 
     await command.ExecuteNonQueryAsync();
+
+    await using var indexCommand = new NpgsqlCommand(
+        "CREATE INDEX IF NOT EXISTS idx_activity_events_created_at ON activity_events (created_at DESC);",
+        connection
+    );
+
+    await indexCommand.ExecuteNonQueryAsync();
 }
 
 ActivityEvent ReadActivityEvent(NpgsqlDataReader reader)
@@ -132,8 +139,9 @@ app.MapGet("/health", async () =>
 
 app.MapMetrics("/metrics");
 
-app.MapGet("/api/activity", async () =>
+app.MapGet("/api/activity", async (int? limit) =>
 {
+    var pageSize = Math.Clamp(limit ?? 50, 1, 200);
     var events = new List<ActivityEvent>();
 
     await using var connection = new NpgsqlConnection(GetConnectionString());
@@ -145,10 +153,12 @@ app.MapGet("/api/activity", async () =>
         SELECT id, event_type, task_id, task_title, message, created_at
         FROM activity_events
         ORDER BY created_at DESC, id DESC
-        LIMIT 20;
+        LIMIT @limit;
         """,
         connection
     );
+
+    command.Parameters.AddWithValue("limit", pageSize);
 
     await using var reader = await command.ExecuteReaderAsync();
 
